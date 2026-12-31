@@ -3,7 +3,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>حضور و غیاب دارالقرآن اهلبیت</title>
 <style>
 *{box-sizing:border-box}
@@ -15,9 +15,9 @@ main{max-width:750px;margin:auto;padding:14px}
 h3{margin:4px 0 14px;color:#176b43}
 input,select,button{font-family:inherit;font-size:14px;padding:12px;border-radius:8px;width:100%;margin:5px 0;border:1px solid #cbd9cf}
 button{background:#176b43;color:white;border:0;font-weight:bold;cursor:pointer}
-button.secondary{background:#347caa}
-button.red{background:#c0392b}
-button.orange{background:#bd8123}
+.secondary{background:#347caa}
+.red{background:#c0392b}
+.orange{background:#bd8123}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .student{border:1px solid #dce9df;padding:10px;border-radius:9px;margin:8px 0}
 .student strong{display:block;margin-bottom:8px}
@@ -28,6 +28,7 @@ button.orange{background:#bd8123}
 .late{background:#d18b19}
 small{color:#777}
 #message{color:#176b43;font-weight:bold}
+.shamsi{background:#e9f5ec;padding:12px;border-radius:8px;text-align:center;color:#176b43;font-weight:bold;margin:8px 0}
 </style>
 </head>
 <body>
@@ -61,8 +62,9 @@ small{color:#777}
 
 <div class="card">
 <h3>ثبت حضور و غیاب</h3>
-<label>تاریخ:</label>
-<input type="date" id="date" onchange="render()">
+<label>تاریخ روز:</label>
+<input type="date" id="date" onchange="render();showShamsi()">
+<div class="shamsi" id="shamsi">تاریخ شمسی</div>
 <input id="search" placeholder="جستجوی نام شاگرد..." oninput="render()">
 <div id="students"></div>
 </div>
@@ -71,7 +73,18 @@ small{color:#777}
 <h3>گزارش حضور و غیاب</h3>
 <button class="secondary" onclick="report()">مشاهده گزارش</button>
 <div id="reports"></div>
-<button class="orange" onclick="exportCSV()">دریافت اکسل (CSV)</button>
+<button class="orange" onclick="exportCSV()">دریافت گزارش اکسل (CSV)</button>
+</div>
+
+<div class="card">
+<h3>پشتیبان‌گیری اطلاعات</h3>
+<p>برای نگهداری اطلاعات شاگردان و حضور و غیاب، نسخه پشتیبان تهیه کنید.</p>
+<button onclick="backup()">دانلود نسخه پشتیبان</button>
+<hr>
+<p>برای بازگرداندن اطلاعات، فایل پشتیبان قبلی را انتخاب کنید.</p>
+<input type="file" id="restoreFile" accept=".json,application/json">
+<button class="secondary" onclick="restore()">بازیابی اطلاعات</button>
+<div id="backupMessage"></div>
 </div>
 
 </main>
@@ -80,6 +93,7 @@ let students=JSON.parse(localStorage.getItem('daralquran_students')||'[]');
 let records=JSON.parse(localStorage.getItem('daralquran_records')||'{}');
 
 const $=id=>document.getElementById(id);
+
 function save(){
  localStorage.setItem('daralquran_students',JSON.stringify(students));
  localStorage.setItem('daralquran_records',JSON.stringify(records));
@@ -90,11 +104,17 @@ function key(){
 function addStudent(){
  let name=$('name').value.trim();
  if(!name){alert('نام شاگرد را وارد کنید');return}
- students.push({id:Date.now()+Math.random(),name,
- father:$('father').value.trim(),phone:$('phone').value.trim(),
- group:key()});
+ students.push({
+ id:Date.now()+Math.random(),
+ name:name,
+ father:$('father').value.trim(),
+ phone:$('phone').value.trim(),
+ group:key()
+ });
  save();
- $('name').value='';$('father').value='';$('phone').value='';
+ $('name').value='';
+ $('father').value='';
+ $('phone').value='';
  $('message').textContent='شاگرد با موفقیت ثبت شد';
  render();
 }
@@ -102,7 +122,14 @@ function setStatus(id,status){
  let k=key()+'|'+$('date').value;
  if(!records[k])records[k]={};
  records[k][id]=status;
- save();render();
+ save();
+ render();
+}
+function escapeHTML(v){
+ return String(v).replace(/[&<>"']/g,c=>({
+ '&':'&amp;','<':'&lt;','>':'&gt;',
+ '"':'&quot;',"'":'&#39;'
+ }[c]));
 }
 function render(){
  let k=key(),date=$('date').value;
@@ -121,12 +148,23 @@ function render(){
  <small>وضعیت امروز: ${escapeHTML(day[s.id]||'ثبت نشده')}</small>
  </div>`).join(''):'شاگردی ثبت نشده است';
 }
-function escapeHTML(v){
- return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function showShamsi(){
+ let value=$('date').value;
+ if(!value)return;
+ let d=new Date(value+'T12:00:00');
+ try{
+ let f=new Intl.DateTimeFormat('fa-AF-u-ca-persian-nu-latn',{
+ year:'numeric',month:'long',day:'numeric'
+ });
+ $('shamsi').textContent='تاریخ شمسی افغانستان: '+f.format(d);
+ }catch(e){
+ $('shamsi').textContent=new Intl.DateTimeFormat(
+ 'fa-IR-u-ca-persian',{dateStyle:'long'}).format(d);
+ }
 }
 function report(){
  let k=key(),list=students.filter(s=>s.group===k);
- let p=0,a=0,l=0,u=0;
+ let p=0,a=0,l=0;
  let html='<h3>گزارش '+escapeHTML(k)+'</h3>';
  html+=list.map(s=>{
  let counts={حاضر:0,غایب:0,تأخیر:0};
@@ -136,7 +174,6 @@ function report(){
  }
  });
  p+=counts['حاضر'];a+=counts['غایب'];l+=counts['تأخیر'];
- u+=Object.values(counts).reduce((x,y)=>x+y,0);
  return `<div class="student"><strong>${escapeHTML(s.name)}</strong>
  حاضر: ${counts['حاضر']} | غایب: ${counts['غایب']} | تأخیر: ${counts['تأخیر']}</div>`;
  }).join('');
@@ -154,11 +191,53 @@ function exportCSV(){
  });
  let csv='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
  let a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
- a.download='گزارش_حضور_غیاب.csv';a.click();
- URL.revokeObjectURL(a.href);
+ let url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ a.href=url;a.download='گزارش_حضور_غیاب.csv';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function backup(){
+ let data={
+ app:'دارالقرآن اهلبیت',
+ version:2,
+ date:new Date().toISOString(),
+ students:students,
+ records:records
+ };
+ let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ let url=URL.createObjectURL(blob);
+ let a=document.createElement('a');
+ a.href=url;
+ a.download='پشتیبان_دارالقرآن.json';
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $('backupMessage').textContent='نسخه پشتیبان آماده شد.';
+}
+function restore(){
+ let file=$('restoreFile').files[0];
+ if(!file){alert('ابتدا فایل پشتیبان را انتخاب کنید');return}
+ let reader=new FileReader();
+ reader.onload=function(){
+ try{
+ let data=JSON.parse(reader.result);
+ if(!Array.isArray(data.students)||!data.records||
+ typeof data.records!=='object'){
+ throw new Error('invalid');
+ }
+ if(!confirm('اطلاعات فعلی با اطلاعات فایل پشتیبان جایگزین می‌شود. ادامه می‌دهید؟'))return;
+ students=data.students;
+ records=data.records;
+ save();
+ render();
+ report();
+ $('backupMessage').textContent='اطلاعات با موفقیت بازیابی شد.';
+ }catch(e){
+ alert('فایل پشتیبان معتبر نیست.');
+ }
+ };
+ reader.readAsText(file);
 }
 $('date').value=new Date().toISOString().slice(0,10);
+showShamsi();
 render();
 </script>
 </body>
