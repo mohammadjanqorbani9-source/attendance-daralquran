@@ -1,0 +1,165 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حضور و غیاب دارالقرآن اهلبیت</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f0f5f1;color:#183b2b;font-family:Tahoma,Arial}
+header{background:#176b43;color:white;text-align:center;padding:22px 10px}
+header h2{margin:5px;font-size:20px}
+main{max-width:750px;margin:auto;padding:14px}
+.card{background:white;padding:15px;margin:12px 0;border-radius:13px;box-shadow:0 2px 8px #0001}
+h3{margin:4px 0 14px;color:#176b43}
+input,select,button{font-family:inherit;font-size:14px;padding:12px;border-radius:8px;width:100%;margin:5px 0;border:1px solid #cbd9cf}
+button{background:#176b43;color:white;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#347caa}
+button.red{background:#c0392b}
+button.orange{background:#bd8123}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.student{border:1px solid #dce9df;padding:10px;border-radius:9px;margin:8px 0}
+.student strong{display:block;margin-bottom:8px}
+.status{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.status button{font-size:12px;padding:10px 2px}
+.present{background:#218b50}
+.absent{background:#c0392b}
+.late{background:#d18b19}
+small{color:#777}
+#message{color:#176b43;font-weight:bold}
+</style>
+</head>
+<body>
+<header>
+<h2>دارالقرآن اهلبیت (ع)</h2>
+حضور و غیاب شاگردان
+</header>
+<main>
+
+<div class="card">
+<h3>انتخاب برنامه و کتاب</h3>
+<select id="program" onchange="render()">
+<option value="شریعت مؤمنانه">شریعت مؤمنانه</option>
+<option value="آوای ایمان">آوای ایمان</option>
+</select>
+<select id="book" onchange="render()">
+<option>کتاب ۱</option><option>کتاب ۲</option>
+<option>کتاب ۳</option><option>کتاب ۴</option>
+<option>کتاب ۵</option><option>کتاب ۶</option>
+</select>
+</div>
+
+<div class="card">
+<h3>ثبت شاگرد جدید</h3>
+<input id="name" placeholder="نام و نام خانوادگی شاگرد">
+<input id="father" placeholder="نام پدر">
+<input id="phone" placeholder="شماره تماس">
+<button onclick="addStudent()">ثبت شاگرد</button>
+<div id="message"></div>
+</div>
+
+<div class="card">
+<h3>ثبت حضور و غیاب</h3>
+<label>تاریخ:</label>
+<input type="date" id="date" onchange="render()">
+<input id="search" placeholder="جستجوی نام شاگرد..." oninput="render()">
+<div id="students"></div>
+</div>
+
+<div class="card">
+<h3>گزارش حضور و غیاب</h3>
+<button class="secondary" onclick="report()">مشاهده گزارش</button>
+<div id="reports"></div>
+<button class="orange" onclick="exportCSV()">دریافت اکسل (CSV)</button>
+</div>
+
+</main>
+<script>
+let students=JSON.parse(localStorage.getItem('daralquran_students')||'[]');
+let records=JSON.parse(localStorage.getItem('daralquran_records')||'{}');
+
+const $=id=>document.getElementById(id);
+function save(){
+ localStorage.setItem('daralquran_students',JSON.stringify(students));
+ localStorage.setItem('daralquran_records',JSON.stringify(records));
+}
+function key(){
+ return $('program').value+'|'+$('book').value;
+}
+function addStudent(){
+ let name=$('name').value.trim();
+ if(!name){alert('نام شاگرد را وارد کنید');return}
+ students.push({id:Date.now()+Math.random(),name,
+ father:$('father').value.trim(),phone:$('phone').value.trim(),
+ group:key()});
+ save();
+ $('name').value='';$('father').value='';$('phone').value='';
+ $('message').textContent='شاگرد با موفقیت ثبت شد';
+ render();
+}
+function setStatus(id,status){
+ let k=key()+'|'+$('date').value;
+ if(!records[k])records[k]={};
+ records[k][id]=status;
+ save();render();
+}
+function render(){
+ let k=key(),date=$('date').value;
+ let q=$('search').value.trim().toLowerCase();
+ let list=students.filter(s=>s.group===k&&s.name.toLowerCase().includes(q));
+ let day=records[k+'|'+date]||{};
+ $('students').innerHTML=list.length?list.map(s=>`
+ <div class="student">
+ <strong>${escapeHTML(s.name)}</strong>
+ <small>نام پدر: ${escapeHTML(s.father||'-')} | تماس: ${escapeHTML(s.phone||'-')}</small>
+ <div class="status">
+ <button class="present" onclick="setStatus('${s.id}','حاضر')">حاضر</button>
+ <button class="absent" onclick="setStatus('${s.id}','غایب')">غایب</button>
+ <button class="late" onclick="setStatus('${s.id}','تأخیر')">تأخیر</button>
+ </div>
+ <small>وضعیت امروز: ${escapeHTML(day[s.id]||'ثبت نشده')}</small>
+ </div>`).join(''):'شاگردی ثبت نشده است';
+}
+function escapeHTML(v){
+ return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function report(){
+ let k=key(),list=students.filter(s=>s.group===k);
+ let p=0,a=0,l=0,u=0;
+ let html='<h3>گزارش '+escapeHTML(k)+'</h3>';
+ html+=list.map(s=>{
+ let counts={حاضر:0,غایب:0,تأخیر:0};
+ Object.keys(records).forEach(r=>{
+ if(r.startsWith(k+'|')&&records[r][s.id]){
+ counts[records[r][s.id]]++;
+ }
+ });
+ p+=counts['حاضر'];a+=counts['غایب'];l+=counts['تأخیر'];
+ u+=Object.values(counts).reduce((x,y)=>x+y,0);
+ return `<div class="student"><strong>${escapeHTML(s.name)}</strong>
+ حاضر: ${counts['حاضر']} | غایب: ${counts['غایب']} | تأخیر: ${counts['تأخیر']}</div>`;
+ }).join('');
+ html+=`<p>مجموع حضور: ${p} | غیابت: ${a} | تأخیر: ${l}</p>`;
+ $('reports').innerHTML=html;
+}
+function exportCSV(){
+ let rows=[['برنامه','کتاب','تاریخ','نام شاگرد','وضعیت']];
+ Object.keys(records).forEach(k=>{
+ let parts=k.split('|'),day=records[k];
+ students.forEach(s=>{
+ if(s.group===parts[0]+'|'+parts[1]&&day[s.id])
+ rows.push([parts[0],parts[1],parts[2],s.name,day[s.id]]);
+ });
+ });
+ let csv='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
+ let a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ a.download='گزارش_حضور_غیاب.csv';a.click();
+ URL.revokeObjectURL(a.href);
+}
+$('date').value=new Date().toISOString().slice(0,10);
+render();
+</script>
+</body>
+</html>
